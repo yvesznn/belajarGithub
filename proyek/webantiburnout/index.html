@@ -25,7 +25,16 @@
     <option value="organisasi">Organisasi</option>
     <option value="nongkrong">Nongkrong</option>
   </select>
-  <input id="hari" type="number" min="0" max="6" placeholder="Hari (0=Sen..6=Min)">
+
+ <select id="hari">
+  <option value="0">Senin</option>
+  <option value="1">Selasa</option>
+  <option value="2">Rabu</option>
+  <option value="3">Kamis</option>
+  <option value="4">Jumat</option>
+  <option value="5">Sabtu</option>
+  <option value="6">Minggu</option>
+</select>
   <input id="durasi" type="number" min="1" max="12" placeholder="Durasi (jam)">
   <select id="prioritas">
     <option value="1">Prioritas 1 (Wajib/Urgent)</option>
@@ -34,6 +43,9 @@
   </select>
   <button onclick="tambahKegiatan()">+ Tambah</button>
   <button onclick="buatJadwal()">🚀 Susun Jadwal</button>
+  <button onclick="resetSemua()" style="background: #f38ba8;">🗑️ Reset</button>
+
+  
 </div>
 
 <div id="listInput"></div>
@@ -115,6 +127,21 @@
 
     renderTabel();
   }
+  // PROSEDUR RESET: Mengembalikan semua array dan tampilan ke kondisi awal
+function resetSemua() {
+  daftarTugas = []; // Kosongkan Array 1D
+  jadwal = Array.from({ length: 7 }, () => Array(24).fill("KOSONG")); // Reset Array 2D
+
+  // Bersihkan tampilan layar
+  document.getElementById("listInput").innerHTML = "";
+  document.getElementById("peringatan").innerHTML = "";
+  document.getElementById("tabelHasil").innerHTML = "";
+  
+  // Kosongkan form input
+  document.getElementById("nama").value = "";
+  document.getElementById("hari").value = "0";
+  document.getElementById("durasi").value = "";
+}
 
   function renderTabel() {
     let html = `<table><tr><th>Jam</th>${namaHari.map(h => `<th>${h}</th>`).join("")}</tr>`;
