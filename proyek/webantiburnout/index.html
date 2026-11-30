@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Anti-Burnout Scheduler</title>
+  <style>
+    body { font-family: sans-serif; background: #1e1e2e; color: #cdd6f4; padding: 20px; max-width: 900px; margin: auto; }
+    input, select, button { padding: 8px; margin: 4px; border-radius: 6px; border: none; }
+    button { background: #cba6f7; color: #11111b; font-weight: bold; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 12px; }
+    th, td { border: 1px solid #45475a; padding: 6px; text-align: center; }
+    .alert { background: #f38ba8; color: #11111b; padding: 10px; border-radius: 6px; margin-top: 10px; font-weight: bold; }
+    .ok { background: #a6e3a1; color: #11111b; padding: 10px; border-radius: 6px; margin-top: 10px; font-weight: bold; }
+  </style>
+</head>
+<body>
+
+<h2>⚡ Anti-Burnout Scheduler</h2>
+
+<div>
+  <input id="nama" placeholder="Nama kegiatan (misal: Nugas C++)">
+  <select id="kategori">
+    <option value="tidur">Tidur</option>
+    <option value="nugas">Nugas</option>
+    <option value="organisasi">Organisasi</option>
+    <option value="nongkrong">Nongkrong</option>
+  </select>
+  <input id="hari" type="number" min="0" max="6" placeholder="Hari (0=Sen..6=Min)">
+  <input id="durasi" type="number" min="1" max="12" placeholder="Durasi (jam)">
+  <select id="prioritas">
+    <option value="1">Prioritas 1 (Wajib/Urgent)</option>
+    <option value="2">Prioritas 2 (Sedang)</option>
+    <option value="3">Prioritas 3 (Santai)</option>
+  </select>
+  <button onclick="tambahKegiatan()">+ Tambah</button>
+  <button onclick="buatJadwal()">🚀 Susun Jadwal</button>
+</div>
+
+<div id="listInput"></div>
+<div id="peringatan"></div>
+<div id="tabelHasil"></div>
+
+<script>
+  // 1. ARRAY 1D: Daftar kegiatan yang diinput
+  let daftarTugas = [];
+
+  // 2. ARRAY 2D: 7 Hari x 24 Jam
+  let jadwal = Array.from({ length: 7 }, () => Array(24).fill("KOSONG"));
+  const namaHari = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"];
+
+  function tambahKegiatan() {
+    const nama = document.getElementById("nama").value;
+    const kategori = document.getElementById("kategori").value;
+    const hari = parseInt(document.getElementById("hari").value);
+    const durasi = parseInt(document.getElementById("durasi").value);
+    const prioritas = parseInt(document.getElementById("prioritas").value);
+
+    if (!nama || isNaN(hari) || isNaN(durasi)) return alert("Isi semua data dulu!");
+
+    daftarTugas.push({ nama, kategori, hari, durasi, prioritas });
+    document.getElementById("listInput").innerHTML = 
+      `<p>Antrean (${daftarTugas.length}): ${daftarTugas.map(t => `${t.nama} [${namaHari[t.hari]}, ${t.durasi}j, P${t.prioritas}]`).join(" | ")}</p>`;
+  }
+
+  // 3. FUNGSI (Mengembalikan nilai true/false): Cek apakah slot jam nabrak
+  function cekBentrok(hari, jamMulai, durasi) {
+    if (jamMulai + durasi > 24) return true; // Lewat tengah malam = bentrok
+    for (let j = jamMulai; j < jamMulai + durasi; j++) {
+      if (jadwal[hari][j] !== "KOSONG") return true; // Sudah terisi = bentrok
+    }
+    return false; // Aman
+  }
+
+  // 4. PROSEDUR (Tidak mengembalikan nilai, langsung menyusun & tampilkan hasil)
+  function buatJadwal() {
+    // Reset jadwal 2D
+    jadwal = Array.from({ length: 7 }, () => Array(24).fill("KOSONG"));
+
+    // ALGORITMA GREEDY: Urutkan prioritas terkecil (1 = paling penting)
+    let urut = [...daftarTugas].sort((a, b) => a.prioritas - b.prioritas);
+
+    let gagalMasuk = [];
+    let totalTidur = 0, totalNugas = 0;
+
+    // Masukkan tiap tugas ke slot kosong pertama
+    for (let tugas of urut) {
+      let masuk = false;
+      // Mulai cari jam dari jam 07.00 pagi (kecuali tidur boleh jam 22.00 atau 00.00)
+      let startJam = tugas.kategori === "tidur" ? 0 : 7;
+
+      for (let jam = startJam; jam < 24; jam++) {
+        if (!cekBentrok(tugas.hari, jam, tugas.durasi)) {
+          for (let k = jam; k < jam + tugas.durasi; k++) {
+            jadwal[tugas.hari][k] = `${tugas.nama} (${tugas.kategori})`;
+          }
+          if (tugas.kategori === "tidur") totalTidur += tugas.durasi;
+          if (tugas.kategori === "nugas") totalNugas += tugas.durasi;
+          masuk = true;
+          break;
+        }
+      }
+      if (!masuk) gagalMasuk.push(tugas.nama);
+    }
+
+    // CONSTRAINT CHECK (Deteksi Burnout)
+    let pesan = [];
+    if (totalTidur < 42) pesan.push(`⚠️ Kurang tidur! Total tidur seminggu cuma ${totalTidur} jam (minimal 42 jam / 6 jam per hari).`);
+    if (totalNugas > 40) pesan.push(`🔥 Overwork! Total nugas ${totalNugas} jam seminggu, rawan burnout.`);
+    if (gagalMasuk.length > 0) pesan.push(`❌ Jadwal penuh, gagal masuk: ${gagalMasuk.join(", ")}`);
+
+    const boxPeringatan = document.getElementById("peringatan");
+    boxPeringatan.innerHTML = pesan.length > 0 
+      ? `<div class="alert">${pesan.join("<br>")}</div>` 
+      : `<div class="ok">✅ Jadwal seimbang! Aman dari burnout.</div>`;
+
+    renderTabel();
+  }
+
+  function renderTabel() {
+    let html = `<table><tr><th>Jam</th>${namaHari.map(h => `<th>${h}</th>`).join("")}</tr>`;
+    for (let j = 0; j < 24; j++) {
+      html += `<tr><td>${String(j).padStart(2, '0')}:00</td>`;
+      for (let h = 0; h < 7; h++) {
+        let isi = jadwal[h][j];
+        html += `<td style="background:${isi === 'KOSONG' ? 'transparent' : '#313244'}">${isi}</td>`;
+      }
+      html += `</tr>`;
+    }
+    html += `</table>`;
+    document.getElementById("tabelHasil").innerHTML = html;
+  }
+</script>
+</body>
+</html>
